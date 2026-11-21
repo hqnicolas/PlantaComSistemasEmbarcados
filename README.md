@@ -32,18 +32,23 @@ O projeto pode ser montado em hardware físico ou simulado no [Wokwi](https://wo
 
 #### Circuito no Wokwi
 
-Em um projeto Arduino Uno no Wokwi, use o [diagrama do projeto](diagram.json) e carregue o firmware de [teste do display](sketch.ino) na aba `sketch.ino`. O programa segue a pinagem do Exercício 05 da Aula 07, inicializa o LCD com `lcd.begin(20, 4)`, mostra os caracteres nas 20 colunas, atualiza um contador na segunda linha e pisca o LED integrado da placa (pino 13) a cada 500 ms. Durante este teste, o relé e o LED de alerta permanecem desligados.
-
-O firmware compilado para Arduino Uno está disponível em [DisplayTest.ino.hex](build/uno/DisplayTest.ino.hex).
+Crie um projeto Arduino Uno no Wokwi, copie o [programa](sketch.ino) e o [diagrama](diagram.json) para as abas correspondentes e adicione a biblioteca LiquidCrystal pelo Gerenciador de Bibliotecas. O arquivo [libraries.txt](libraries.txt) indica a versão utilizada. O LCD segue a pinagem do Exercício 05 da Aula 07.
 
 | Componente | Pino no Arduino Uno | Comportamento esperado no firmware |
 | --- | --- | --- |
 | LCD paralelo | D8 (RS), D9 (E), D4 a D7 (dados) | Modo de 4 bits, com RW ligado ao GND |
 | Botão de rega manual | D10 | `INPUT_PULLUP`, pressionado em `LOW` |
 | Chave boia simulada | D11 | `INPUT_PULLUP`, esquerda em `LOW` (nível OK) e direita em `HIGH` (nível baixo, posição inicial) |
-| Potenciômetro de umidade | A0 | `analogRead(A0)`, com valores de 0 a 1023 |
+| Potenciômetro de umidade | A0 | A leitura de 0 a 1023 representa 0% a 100% de umidade |
 | LED vermelho de alerta | D12 | Acende em `HIGH` |
 | LED integrado do Uno | D13 (`LED_BUILTIN`) | Pisca a cada 500 ms |
-| Módulo relé | D3 | O contato COM–NO alimenta o LED verde que representa a bomba |
+| Módulo relé | D3 | O nível `HIGH` aciona o relé. O contato COM–NO alimenta o LED verde que representa a bomba |
 
-Este firmware verifica o display. A lógica de leitura dos sensores, bloqueio por nível baixo e temporização da rega ainda precisa ser adicionada para operar o sistema de irrigação.
+#### Como demonstrar a rega
+
+1. Inicie a simulação com a chave boia à direita. O visor mostra o bloqueio por nível baixo, o LED vermelho acende e a bomba fica desligada.
+2. Mova a chave para a esquerda e gire o potenciômetro para a esquerda até o visor mostrar menos de 35%. A bomba liga por até 5 segundos e aguarda 10 segundos antes de poder ligar de novo.
+3. Durante a rega automática, aumente a umidade até 35% ou mais para encerrar o ciclo. Se mover a chave boia para a direita durante qualquer rega, a bomba também desliga na hora.
+4. Com água no reservatório e fora da pausa, pressione o botão azul para iniciar um ciclo manual de 5 segundos, mesmo com o solo úmido. Pedidos durante a rega, a pausa ou o bloqueio são descartados.
+
+O potenciômetro começa perto de 50%. Para o sensor físico, ajuste `LEITURA_SECA` e `LEITURA_UMIDA` com as leituras medidas no solo seco e úmido. Os limites e os tempos da demonstração ficam no início do programa.

@@ -9,7 +9,7 @@
       "id": "lcd",
       "top": 0,
       "left": 78,
-      "attrs": { "pins": "full", "background": "#c4d948", "color": "#253319" }
+      "attrs": { "pins": "full", "background": "green", "color": "black" }
     },
     {
       "type": "wokwi-pushbutton-6mm",

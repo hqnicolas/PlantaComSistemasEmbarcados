@@ -1,74 +1,138 @@
 #include <LiquidCrystal.h>
 
-const uint8_t LCD_RS = 8;
-const uint8_t LCD_ENABLE = 9;
-const uint8_t LCD_D4 = 4;
-const uint8_t LCD_D5 = 5;
-const uint8_t LCD_D6 = 6;
-const uint8_t LCD_D7 = 7;
+LiquidCrystal visor(8, 9, 4, 5, 6, 7);
 
-const uint8_t PIN_RELE = 3;
-const uint8_t PIN_LED_ALERTA = 12;
+const int PINO_UMIDADE = A0;
+const int PINO_BOTAO = 10;
+const int PINO_BOIA = 11;
+const int PINO_RELE = 3;
+const int PINO_ALERTA = 12;
+const int LEITURA_SECA = 0;
+const int LEITURA_UMIDA = 1023;
+const int LIMITE_UMIDADE = 35;
 
-const unsigned long INTERVALO_ATUALIZACAO_MS = 1000;
-const unsigned long INTERVALO_PISCADA_MS = 500;
+const unsigned long DURACAO_REGA = 5000;
+const unsigned long DURACAO_PAUSA = 10000;
+const unsigned long INTERVALO_VISOR = 250;
+const unsigned long INTERVALO_PISCADA = 500;
+const unsigned long TEMPO_BOTAO = 30;
 
-LiquidCrystal lcd(LCD_RS, LCD_ENABLE, LCD_D4, LCD_D5, LCD_D6, LCD_D7);
+bool bombaLigada = false;
+bool regaManual = false;
+bool emPausa = false;
+unsigned long inicioRega = 0;
+unsigned long inicioPausa = 0;
 
-unsigned long ultimaAtualizacao = 0;
+bool leituraAnteriorBotao = false;
+bool botaoEstavel = false;
+unsigned long instanteMudancaBotao = 0;
+
+unsigned long ultimaAtualizacaoVisor = 0;
 unsigned long ultimaPiscada = 0;
-unsigned int segundos = 0;
 bool ledIntegradoLigado = false;
 
-void atualizarContador() {
-  char linha[21] = "SEGUNDOS: 0000 s    ";
+int lerUmidade() {
+  int leitura = analogRead(PINO_UMIDADE);
+  int umidade = (leitura - LEITURA_SECA) * 100L / (LEITURA_UMIDA - LEITURA_SECA);
 
-  linha[10] = '0' + (segundos / 1000) % 10;
-  linha[11] = '0' + (segundos / 100) % 10;
-  linha[12] = '0' + (segundos / 10) % 10;
-  linha[13] = '0' + segundos % 10;
+  if (umidade < 0) {
+    umidade = 0;
+  } else if (umidade > 100) {
+    umidade = 100;
+  }
 
-  lcd.setCursor(0, 1);
-  lcd.print(linha);
+  return umidade;
+}
+
+void mostrarSituacao(int umidade, bool temAgua) {
+  char linha[21];
+  visor.setCursor(0, 0);
+  sprintf(linha, "Umidade: %3d%%       ", umidade);
+  visor.print(linha);
+
+  visor.setCursor(0, 1);
+  if (temAgua) {
+    visor.print("Reservatorio: OK    ");
+  } else {
+    visor.print("Reservatorio: BAIXO ");
+  }
+
+  visor.setCursor(0, 2);
+  if (bombaLigada) {
+    visor.print("Bomba: LIGADA       ");
+  } else {
+    visor.print("Bomba: DESLIGADA    ");
+  }
+
+  visor.setCursor(0, 3);
+  if (!temAgua) {
+    visor.print("Rega bloqueada      ");
+  } else if (bombaLigada && regaManual) {
+    visor.print("Rega manual         ");
+  } else if (bombaLigada) {
+    visor.print("Rega automatica     ");
+  } else if (emPausa) {
+    visor.print("Pausa entre regas   ");
+  } else {
+    visor.print("Solo umido          ");
+  }
 }
 
 void setup() {
-  pinMode(PIN_RELE, OUTPUT);
-  digitalWrite(PIN_RELE, LOW);
-  pinMode(PIN_LED_ALERTA, OUTPUT);
-  digitalWrite(PIN_LED_ALERTA, LOW);
+  pinMode(PINO_BOTAO, INPUT_PULLUP);
+  pinMode(PINO_BOIA, INPUT_PULLUP);
+  pinMode(PINO_RELE, OUTPUT);
+  digitalWrite(PINO_RELE, LOW);
+  pinMode(PINO_ALERTA, OUTPUT);
   pinMode(LED_BUILTIN, OUTPUT);
-  digitalWrite(LED_BUILTIN, LOW);
 
-  lcd.begin(20, 4);
-  lcd.clear();
+  botaoEstavel = digitalRead(PINO_BOTAO) == LOW;
+  leituraAnteriorBotao = botaoEstavel;
 
-  lcd.setCursor(0, 0);
-  lcd.print("TESTE LCD 20x4  OK");
-
-  lcd.setCursor(0, 2);
-  lcd.print("01234567890123456789");
-
-  lcd.setCursor(0, 3);
-  lcd.print("ABCDEFGHIJKLMNOPQRST");
-
-  atualizarContador();
-  ultimaAtualizacao = millis();
-  ultimaPiscada = ultimaAtualizacao;
+  visor.begin(20, 4);
 }
 
 void loop() {
-  const unsigned long agora = millis();
+  unsigned long agora = millis();
+  int umidade = lerUmidade();
+  bool temAgua = digitalRead(PINO_BOIA) == LOW;
+  bool leituraBotao = digitalRead(PINO_BOTAO) == LOW;
+  bool pedidoManual = false;
+  if (leituraBotao != leituraAnteriorBotao) {
+    leituraAnteriorBotao = leituraBotao;
+    instanteMudancaBotao = agora;
+  }
+  if (agora - instanteMudancaBotao >= TEMPO_BOTAO && leituraBotao != botaoEstavel) {
+    botaoEstavel = leituraBotao;
+    pedidoManual = botaoEstavel;
+  }
 
-  if (agora - ultimaPiscada >= INTERVALO_PISCADA_MS) {
-    ultimaPiscada += INTERVALO_PISCADA_MS;
+  if (emPausa && agora - inicioPausa >= DURACAO_PAUSA) {
+    emPausa = false;
+  }
+
+  if (bombaLigada) {
+    if (!temAgua || agora - inicioRega >= DURACAO_REGA || (!regaManual && umidade >= LIMITE_UMIDADE)) {
+      digitalWrite(PINO_RELE, LOW);
+      bombaLigada = false;
+      emPausa = true;
+      inicioPausa = agora;
+    }
+  } else if (temAgua && !emPausa && (pedidoManual || umidade < LIMITE_UMIDADE)) {
+    regaManual = pedidoManual;
+    inicioRega = agora;
+    bombaLigada = true;
+    digitalWrite(PINO_RELE, HIGH);
+  }
+  digitalWrite(PINO_ALERTA, temAgua ? LOW : HIGH);
+  if (agora - ultimaPiscada >= INTERVALO_PISCADA) {
+    ultimaPiscada = agora;
     ledIntegradoLigado = !ledIntegradoLigado;
     digitalWrite(LED_BUILTIN, ledIntegradoLigado ? HIGH : LOW);
   }
 
-  if (agora - ultimaAtualizacao >= INTERVALO_ATUALIZACAO_MS) {
-    ultimaAtualizacao += INTERVALO_ATUALIZACAO_MS;
-    segundos = (segundos + 1) % 10000;
-    atualizarContador();
+  if (agora - ultimaAtualizacaoVisor >= INTERVALO_VISOR) {
+    ultimaAtualizacaoVisor = agora;
+    mostrarSituacao(umidade, temAgua);
   }
 }
