@@ -19,7 +19,7 @@ O sistema utiliza um sensor higrômetro capacitivo, com leitura analógica calib
 
 ### Display
 
-LCD de 20 caracteres × 4 linhas, controlado com a biblioteca `LiquidCrystal` e os métodos demonstrados nos [Exemplos](Exemplos/). Para este display, a inicialização usa `lcd.begin(20, 4)`; a posição e o conteúdo são definidos com `lcd.setCursor` e `lcd.print`.
+LCD de 16 caracteres × 2 linhas, controlado com a biblioteca `LiquidCrystal`. A inicialização usa `visor.begin(16, 2)`; a posição e o conteúdo são definidos com `visor.setCursor` e `visor.print`.
 
 - **Construção:** LCD, moldura (bezel), Zebra e PCB, com backlight LED amarelo-verde de +5 V.
 - **Tipo:** STN, modo amarelo-verde, transflectivo, posição 6 horas.
@@ -36,7 +36,7 @@ Crie um projeto Arduino Uno no Wokwi, copie o [programa](sketch.ino) e o [diagra
 
 | Componente | Pino no Arduino Uno | Comportamento esperado no firmware |
 | --- | --- | --- |
-| LCD paralelo | D8 (RS), D9 (E), D4 a D7 (dados) | Modo de 4 bits, com RW ligado ao GND |
+| LCD paralelo 16×2 | D8 (RS), D9 (E), D4 a D7 (dados) | Modo de 4 bits, com RW ligado ao GND |
 | Botão de rega manual | D10 | `INPUT_PULLUP`, pressionado em `LOW` |
 | Chave boia simulada | D11 | `INPUT_PULLUP`, esquerda em `LOW` (nível OK) e direita em `HIGH` (nível baixo, posição inicial) |
 | Potenciômetro de umidade | A0 | A leitura de 0 a 1023 representa 0% a 100% de umidade |

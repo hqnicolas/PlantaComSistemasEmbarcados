@@ -44,37 +44,32 @@ int lerUmidade() {
   return umidade;
 }
 
+void mostrarLinha(int linha, const char *texto) {
+  visor.setCursor(0, linha);
+  for (int coluna = 0; coluna < 16; coluna++) {
+    if (*texto) {
+      visor.print(*texto++);
+    } else {
+      visor.print(' ');
+    }
+  }
+}
+
 void mostrarSituacao(int umidade, bool temAgua) {
-  char linha[21];
-  visor.setCursor(0, 0);
-  sprintf(linha, "Umidade: %3d%%       ", umidade);
-  visor.print(linha);
+  char linha[17];
+  snprintf(linha, sizeof(linha), "U:%3d%% R:%s", umidade, temAgua ? "OK" : "BAIXO");
+  mostrarLinha(0, linha);
 
-  visor.setCursor(0, 1);
-  if (temAgua) {
-    visor.print("Reservatorio: OK    ");
-  } else {
-    visor.print("Reservatorio: BAIXO ");
-  }
-
-  visor.setCursor(0, 2);
-  if (bombaLigada) {
-    visor.print("Bomba: LIGADA       ");
-  } else {
-    visor.print("Bomba: DESLIGADA    ");
-  }
-
-  visor.setCursor(0, 3);
   if (!temAgua) {
-    visor.print("Rega bloqueada      ");
+    mostrarLinha(1, "Sem agua: BLOQ");
   } else if (bombaLigada && regaManual) {
-    visor.print("Rega manual         ");
+    mostrarLinha(1, "Rega manual ON");
   } else if (bombaLigada) {
-    visor.print("Rega automatica     ");
+    mostrarLinha(1, "Rega auto ON");
   } else if (emPausa) {
-    visor.print("Pausa entre regas   ");
+    mostrarLinha(1, "Rega em pausa");
   } else {
-    visor.print("Solo umido          ");
+    mostrarLinha(1, "B:OFF Solo OK");
   }
 }
 
@@ -89,7 +84,7 @@ void setup() {
   botaoEstavel = digitalRead(PINO_BOTAO) == LOW;
   leituraAnteriorBotao = botaoEstavel;
 
-  visor.begin(20, 4);
+  visor.begin(16, 2);
 }
 
 void loop() {

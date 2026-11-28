@@ -5,7 +5,7 @@
   "parts": [
     { "type": "wokwi-arduino-uno", "id": "uno", "top": 280, "left": 0, "attrs": {} },
     {
-      "type": "wokwi-lcd2004",
+      "type": "wokwi-lcd1602",
       "id": "lcd",
       "top": 0,
       "left": 78,
