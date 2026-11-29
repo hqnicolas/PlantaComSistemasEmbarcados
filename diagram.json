@@ -130,12 +130,12 @@
     [ "uno:5V", "rele:VCC", "red", [ "v104.5", "h175.6", "v-345.6" ] ],
     [ "uno:GND.3", "rele:GND", "black", [ "v85.3", "h128.2", "v-316.4" ] ],
     [ "rele:VCC", "rele:COM", "red", [ "h-22", "v-76.8", "h166", "v87.8" ] ],
-    [ "rele:NC", "rBomba:1", "green", [ "h8" ] ],
     [ "rBomba:2", "bomba:A", "green", [ "h10" ] ],
     [ "bomba:C", "rele:GND", "black", [ "v38", "h-182.4", "v-153.2" ] ],
     [ "uno:A0", "umidade:SIG", "cyan", [ "v94.9", "h79", "h174.2" ] ],
     [ "uno:GND.3", "umidade:GND", "black", [ "v85.3", "h272.2" ] ],
-    [ "uno:5V", "umidade:VCC", "red", [ "v104.5", "h311.2" ] ]
+    [ "uno:5V", "umidade:VCC", "red", [ "v104.5", "h311.2" ] ],
+    [ "rBomba:1", "rele:NO", "green", [ "h0", "v-9.6" ] ]
   ],
   "dependencies": {}
 }
