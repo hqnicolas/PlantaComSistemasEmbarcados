@@ -6,13 +6,15 @@ const int PINO_UMIDADE = A0;
 const int PINO_BOTAO = 10;
 const int PINO_BOIA = 11;
 const int PINO_RELE = 3;
+const int NIVEL_RELE_LIGADO = LOW;
+const int NIVEL_RELE_DESLIGADO = HIGH;
 const int PINO_ALERTA = 12;
-const int LEITURA_SECA = 0;
-const int LEITURA_UMIDA = 1023;
+const int LEITURA_SECA = 819;
+const int LEITURA_UMIDA = 410;
 const int LIMITE_UMIDADE = 35;
 
-const unsigned long DURACAO_REGA = 5000;
-const unsigned long DURACAO_PAUSA = 10000;
+const unsigned long DURACAO_REGA = 1000;
+const unsigned long DURACAO_PAUSA = 30000;
 const unsigned long INTERVALO_VISOR = 250;
 const unsigned long INTERVALO_PISCADA = 500;
 const unsigned long TEMPO_BOTAO = 30;
@@ -55,9 +57,13 @@ void mostrarLinha(int linha, const char *texto) {
   }
 }
 
-void mostrarSituacao(int umidade, bool temAgua) {
+void mostrarSituacao(int umidade, bool temAgua, unsigned long agora) {
   char linha[17];
-  snprintf(linha, sizeof(linha), "U:%3d%% R:%s", umidade, temAgua ? "OK" : "BAIXO");
+  if (temAgua) {
+    snprintf(linha, sizeof(linha), "Umid:%3d%% R:OK", umidade);
+  } else {
+    snprintf(linha, sizeof(linha), "Umid:%3d%%", umidade);
+  }
   mostrarLinha(0, linha);
 
   if (!temAgua) {
@@ -67,7 +73,11 @@ void mostrarSituacao(int umidade, bool temAgua) {
   } else if (bombaLigada) {
     mostrarLinha(1, "Rega auto ON");
   } else if (emPausa) {
-    mostrarLinha(1, "Rega em pausa");
+    unsigned long decorrido = agora - inicioPausa;
+    unsigned long restante = DURACAO_PAUSA - decorrido;
+    unsigned long segundosRestantes = (restante + 999) / 1000;
+    snprintf(linha, sizeof(linha), "Intervalo: %lus", segundosRestantes);
+    mostrarLinha(1, linha);
   } else {
     mostrarLinha(1, "B:OFF Solo OK");
   }
@@ -76,8 +86,8 @@ void mostrarSituacao(int umidade, bool temAgua) {
 void setup() {
   pinMode(PINO_BOTAO, INPUT_PULLUP);
   pinMode(PINO_BOIA, INPUT_PULLUP);
+  digitalWrite(PINO_RELE, NIVEL_RELE_DESLIGADO);
   pinMode(PINO_RELE, OUTPUT);
-  digitalWrite(PINO_RELE, LOW);
   pinMode(PINO_ALERTA, OUTPUT);
   pinMode(LED_BUILTIN, OUTPUT);
 
@@ -108,7 +118,7 @@ void loop() {
 
   if (bombaLigada) {
     if (!temAgua || agora - inicioRega >= DURACAO_REGA || (!regaManual && umidade >= LIMITE_UMIDADE)) {
-      digitalWrite(PINO_RELE, LOW);
+      digitalWrite(PINO_RELE, NIVEL_RELE_DESLIGADO);
       bombaLigada = false;
       emPausa = true;
       inicioPausa = agora;
@@ -117,7 +127,7 @@ void loop() {
     regaManual = pedidoManual;
     inicioRega = agora;
     bombaLigada = true;
-    digitalWrite(PINO_RELE, HIGH);
+    digitalWrite(PINO_RELE, NIVEL_RELE_LIGADO);
   }
   digitalWrite(PINO_ALERTA, temAgua ? LOW : HIGH);
   if (agora - ultimaPiscada >= INTERVALO_PISCADA) {
@@ -128,6 +138,6 @@ void loop() {
 
   if (agora - ultimaAtualizacaoVisor >= INTERVALO_VISOR) {
     ultimaAtualizacaoVisor = agora;
-    mostrarSituacao(umidade, temAgua);
+    mostrarSituacao(umidade, temAgua, agora);
   }
 }
