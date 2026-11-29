@@ -6,24 +6,22 @@ const int PINO_UMIDADE = A0;
 const int PINO_BOTAO = 10;
 const int PINO_BOIA = 11;
 const int PINO_RELE = 3;
-const int NIVEL_RELE_LIGADO = LOW;
-const int NIVEL_RELE_DESLIGADO = HIGH;
 const int PINO_ALERTA = 12;
 const int LEITURA_SECA = 819;
 const int LEITURA_UMIDA = 410;
 const int LIMITE_UMIDADE = 35;
 
-const unsigned long DURACAO_REGA = 1000;
-const unsigned long DURACAO_PAUSA = 30000;
-const unsigned long INTERVALO_VISOR = 250;
-const unsigned long INTERVALO_PISCADA = 500;
-const unsigned long TEMPO_BOTAO = 30;
-
 bool bombaLigada = false;
 bool regaManual = false;
 bool emPausa = false;
+bool aguardandoPreAviso = false;
+bool alertaFaltaAguaAtivo = false;
+bool pedidoManualPendente = false;
 unsigned long inicioRega = 0;
 unsigned long inicioPausa = 0;
+unsigned long inicioFaseAlerta = 0;
+byte piscadasAlerta = 0;
+bool alertaLedLigado = false;
 
 bool leituraAnteriorBotao = false;
 bool botaoEstavel = false;
@@ -47,10 +45,16 @@ int lerUmidade() {
 }
 
 void mostrarLinha(int linha, const char *texto) {
+  int tamanho = 0;
+  while (tamanho < 16 && texto[tamanho]) {
+    tamanho++;
+  }
+  int inicio = (16 - tamanho) / 2;
+
   visor.setCursor(0, linha);
   for (int coluna = 0; coluna < 16; coluna++) {
-    if (*texto) {
-      visor.print(*texto++);
+    if (coluna >= inicio && coluna < inicio + tamanho) {
+      visor.print(texto[coluna - inicio]);
     } else {
       visor.print(' ');
     }
@@ -59,36 +63,114 @@ void mostrarLinha(int linha, const char *texto) {
 
 void mostrarSituacao(int umidade, bool temAgua, unsigned long agora) {
   char linha[17];
-  if (temAgua) {
-    snprintf(linha, sizeof(linha), "Umid:%3d%% R:OK", umidade);
-  } else {
-    snprintf(linha, sizeof(linha), "Umid:%3d%%", umidade);
-  }
-  mostrarLinha(0, linha);
-
   if (!temAgua) {
-    mostrarLinha(1, "Sem agua: BLOQ");
-  } else if (bombaLigada && regaManual) {
-    mostrarLinha(1, "Rega manual ON");
-  } else if (bombaLigada) {
-    mostrarLinha(1, "Rega auto ON");
-  } else if (emPausa) {
-    unsigned long decorrido = agora - inicioPausa;
-    unsigned long restante = DURACAO_PAUSA - decorrido;
-    unsigned long segundosRestantes = (restante + 999) / 1000;
-    snprintf(linha, sizeof(linha), "Intervalo: %lus", segundosRestantes);
-    mostrarLinha(1, linha);
+    mostrarLinha(0, "Nivel baixo");
+    mostrarLinha(1, "BLOQUEADO");
   } else {
-    mostrarLinha(1, "B:OFF Solo OK");
+    snprintf(linha, sizeof(linha), "Umidade: %d%%", umidade);
+    mostrarLinha(0, linha);
+
+    if (bombaLigada && regaManual) {
+      mostrarLinha(1, "Rega manual");
+    } else if (bombaLigada) {
+      mostrarLinha(1, "Rega automatica");
+    } else if (aguardandoPreAviso) {
+      mostrarLinha(1, "Preparando rega");
+    } else if (emPausa) {
+      unsigned long decorrido = agora - inicioPausa;
+      unsigned long restante = 30000UL - decorrido;
+      unsigned long segundosRestantes = (restante + 999UL) / 1000UL;
+      snprintf(linha, sizeof(linha), "Intervalo: %lu s", segundosRestantes);
+      mostrarLinha(1, linha);
+    } else {
+      mostrarLinha(1, "Solo umido");
+    }
   }
+}
+
+void iniciarPreAviso(bool pedidoManual, unsigned long agora) {
+  aguardandoPreAviso = true;
+  pedidoManualPendente = pedidoManual;
+  piscadasAlerta = 0;
+  alertaLedLigado = true;
+  inicioFaseAlerta = agora;
+  digitalWrite(PINO_ALERTA, HIGH);
+}
+
+void cancelarPreAviso() {
+  aguardandoPreAviso = false;
+  pedidoManualPendente = false;
+  alertaLedLigado = false;
+  digitalWrite(PINO_ALERTA, LOW);
+}
+
+bool atualizarAlerta(bool temAgua, unsigned long agora) {
+  if (!temAgua) {
+    if (!alertaFaltaAguaAtivo) {
+      alertaFaltaAguaAtivo = true;
+      piscadasAlerta = 0;
+      alertaLedLigado = true;
+      inicioFaseAlerta = agora;
+      digitalWrite(PINO_ALERTA, HIGH);
+      return false;
+    }
+
+    unsigned long tempoFase = 100UL;
+    if (!alertaLedLigado && piscadasAlerta >= 3) {
+      tempoFase = 1000UL;
+    }
+
+    if (agora - inicioFaseAlerta >= tempoFase) {
+      inicioFaseAlerta = agora;
+      if (alertaLedLigado) {
+        alertaLedLigado = false;
+        piscadasAlerta++;
+        digitalWrite(PINO_ALERTA, LOW);
+      } else {
+        if (piscadasAlerta >= 3) {
+          piscadasAlerta = 0;
+        }
+        alertaLedLigado = true;
+        digitalWrite(PINO_ALERTA, HIGH);
+      }
+    }
+    return false;
+  }
+
+  if (alertaFaltaAguaAtivo) {
+    alertaFaltaAguaAtivo = false;
+    piscadasAlerta = 0;
+    alertaLedLigado = false;
+    digitalWrite(PINO_ALERTA, LOW);
+  }
+
+  if (!aguardandoPreAviso) {
+    return false;
+  }
+
+  if (agora - inicioFaseAlerta >= 100UL) {
+    inicioFaseAlerta = agora;
+    if (alertaLedLigado) {
+      alertaLedLigado = false;
+      piscadasAlerta++;
+      digitalWrite(PINO_ALERTA, LOW);
+    } else if (piscadasAlerta < 3) {
+      alertaLedLigado = true;
+      digitalWrite(PINO_ALERTA, HIGH);
+    } else {
+      return true;
+    }
+  }
+  return false;
 }
 
 void setup() {
   pinMode(PINO_BOTAO, INPUT_PULLUP);
   pinMode(PINO_BOIA, INPUT_PULLUP);
-  digitalWrite(PINO_RELE, NIVEL_RELE_DESLIGADO);
+  digitalWrite(PINO_RELE, HIGH);
   pinMode(PINO_RELE, OUTPUT);
   pinMode(PINO_ALERTA, OUTPUT);
+  digitalWrite(PINO_ALERTA, LOW);
   pinMode(LED_BUILTIN, OUTPUT);
 
   botaoEstavel = digitalRead(PINO_BOTAO) == LOW;
@@ -107,36 +189,52 @@ void loop() {
     leituraAnteriorBotao = leituraBotao;
     instanteMudancaBotao = agora;
   }
-  if (agora - instanteMudancaBotao >= TEMPO_BOTAO && leituraBotao != botaoEstavel) {
+  if (agora - instanteMudancaBotao >= 30UL && leituraBotao != botaoEstavel) {
     botaoEstavel = leituraBotao;
     pedidoManual = botaoEstavel;
   }
 
-  if (emPausa && agora - inicioPausa >= DURACAO_PAUSA) {
+  if (emPausa && agora - inicioPausa >= 30000UL) {
     emPausa = false;
   }
 
   if (bombaLigada) {
-    if (!temAgua || agora - inicioRega >= DURACAO_REGA || (!regaManual && umidade >= LIMITE_UMIDADE)) {
-      digitalWrite(PINO_RELE, NIVEL_RELE_DESLIGADO);
+    if (!temAgua || agora - inicioRega >= 1000UL || (!regaManual && umidade >= LIMITE_UMIDADE)) {
+      digitalWrite(PINO_RELE, HIGH);
       bombaLigada = false;
       emPausa = true;
       inicioPausa = agora;
     }
-  } else if (temAgua && !emPausa && (pedidoManual || umidade < LIMITE_UMIDADE)) {
-    regaManual = pedidoManual;
+  }
+
+  if (aguardandoPreAviso &&
+      (!temAgua || emPausa || (!pedidoManualPendente && umidade >= LIMITE_UMIDADE))) {
+    cancelarPreAviso();
+  }
+
+  bool preAvisoConcluido = atualizarAlerta(temAgua, agora);
+  if (preAvisoConcluido && aguardandoPreAviso && temAgua && !emPausa &&
+      (pedidoManualPendente || umidade < LIMITE_UMIDADE)) {
+    regaManual = pedidoManualPendente;
+    aguardandoPreAviso = false;
+    pedidoManualPendente = false;
     inicioRega = agora;
     bombaLigada = true;
-    digitalWrite(PINO_RELE, NIVEL_RELE_LIGADO);
+    digitalWrite(PINO_RELE, LOW);
   }
-  digitalWrite(PINO_ALERTA, temAgua ? LOW : HIGH);
-  if (agora - ultimaPiscada >= INTERVALO_PISCADA) {
+
+  if (!bombaLigada && !aguardandoPreAviso && temAgua && !emPausa &&
+      (pedidoManual || umidade < LIMITE_UMIDADE)) {
+    iniciarPreAviso(pedidoManual, agora);
+  }
+
+  if (agora - ultimaPiscada >= 500UL) {
     ultimaPiscada = agora;
     ledIntegradoLigado = !ledIntegradoLigado;
     digitalWrite(LED_BUILTIN, ledIntegradoLigado ? HIGH : LOW);
   }
 
-  if (agora - ultimaAtualizacaoVisor >= INTERVALO_VISOR) {
+  if (agora - ultimaAtualizacaoVisor >= 250UL) {
     ultimaAtualizacaoVisor = agora;
     mostrarSituacao(umidade, temAgua, agora);
   }
