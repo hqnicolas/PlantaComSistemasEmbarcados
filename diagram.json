@@ -74,8 +74,8 @@
     {
       "type": "wokwi-text",
       "id": "labelManual",
-      "top": 57.6,
-      "left": -230.4,
+      "top": 48,
+      "left": -134.4,
       "attrs": { "text": "Rega manual" }
     },
     {
@@ -83,28 +83,28 @@
       "id": "labelBoia",
       "top": 134.4,
       "left": -278.4,
-      "attrs": { "text": "Nível do reservatório\nOK  ←  →  Baixo" }
+      "attrs": { "text": "Agua no Reservatório" }
     },
     {
       "type": "wokwi-text",
       "id": "labelAlerta",
-      "top": 412.8,
-      "left": -153.6,
-      "attrs": { "text": "Falta d’água" }
+      "top": 422.4,
+      "left": -115.2,
+      "attrs": { "text": "Alerta" }
     },
     {
       "type": "wokwi-text",
       "id": "labelBomba",
-      "top": 172.8,
-      "left": 355.2,
+      "top": 307.2,
+      "left": 364.8,
       "attrs": { "text": "Bomba D'agua" }
     },
     {
       "type": "wokwi-text",
       "id": "labelUmidade",
-      "top": 585.6,
-      "left": 268.8,
-      "attrs": { "text": "Umidade do solo (A0)" }
+      "top": 576,
+      "left": 374.4,
+      "attrs": { "text": "Umidade do solo" }
     }
   ],
   "connections": [
